@@ -16,11 +16,11 @@ YAML test spec (custom SQL) ─┘        │
 
 Three OpenMetadata API objects are involved:
 
-| Object                     | Role                                                                                         |
-| -------------------------- | -------------------------------------------------------------------------------------------- |
-| **TestDefinition**         | Rule logic. This repo uses the built-in `tableCustomSQLQuery` — no custom definition needed. |
-| **TestSuite** (executable) | Grouping bound to one table; runnable by OpenMetadata on a schedule.                         |
-| **TestCase**               | A definition applied to a table with concrete parameters.                                    |
+| Object | Role |
+|---|---|
+| **TestDefinition** | Rule logic. This repo uses the built-in `tableCustomSQLQuery` — no custom definition needed. |
+| **TestSuite** (executable) | Grouping bound to one table; runnable by OpenMetadata on a schedule. |
+| **TestCase** | A definition applied to a table with concrete parameters. |
 
 **Test convention:** each custom SQL query selects *violations*. Zero rows
 returned = test passes (or the result is compared to `threshold` with
@@ -28,22 +28,22 @@ returned = test passes (or the result is compared to `threshold` with
 
 ### `tableCustomSQLQuery` parameters
 
-| Parameter             | Values                                       | Meaning                                         |
-| --------------------- | -------------------------------------------- | ----------------------------------------------- |
-| `sqlExpression`       | any MySQL 8 SQL                              | **Required.** Query that returns "bad" rows     |
-| `strategy`            | `ROWS` (default) / `COUNT`                   | Count returned rows vs. `SELECT COUNT(...)`     |
-| `operator`            | `==`, `&gt;`, `&gt;=`, `&lt;`, `&lt;=`, `!=` | Compare result to threshold                     |
-| `threshold`           | number, default `0`                          | Passes when `result &lt;operator&gt; threshold` |
-| `partitionExpression` | e.g. `DATE(updated_at)`                      | Optional, for passed/failed row sampling        |
+| Parameter | Values | Meaning |
+|---|---|---|
+| `sqlExpression` | any MySQL 8 SQL | **Required.** Query that returns "bad" rows |
+| `strategy` | `ROWS` (default) / `COUNT` | Count returned rows vs. `SELECT COUNT(...)` |
+| `operator` | `==`, `>`, `>=`, `<`, `<=`, `!=` | Compare result to threshold |
+| `threshold` | number, default `0` | Passes when `result <operator> threshold` |
+| `partitionExpression` | e.g. `DATE(updated_at)` | Optional, for passed/failed row sampling |
 
 ## Files
 
-| File                  | Purpose                                                                |
-| --------------------- | ---------------------------------------------------------------------- |
-| `om_quality_sync.py`  | Main sync script — creates suites, test cases, schedules (idempotent). |
-| `manifest_to_spec.py` | Generates `quality_spec.yml` from dbt `target/manifest.json`.          |
-| `quality_spec.yml`    | Sample test spec — the file your team maintains.                       |
-| `requirements.txt`    | Python dependencies (`requests`, `PyYAML`).                            |
+| File | Purpose |
+|---|---|
+| `om_quality_sync.py` | Main sync script — creates suites, test cases, schedules (idempotent). |
+| `manifest_to_spec.py` | Generates `quality_spec.yml` from dbt `target/manifest.json`. |
+| `quality_spec.yml` | Sample test spec — the file your team maintains. |
+| `requirements.txt` | Python dependencies (`requests`, `PyYAML`). |
 
 ## Setup
 
@@ -52,7 +52,7 @@ pip install -r requirements.txt
 
 export OM_HOST="http://localhost:8585"
 # OpenMetadata UI → Settings → Bots → ingestion-bot → copy JWT token
-export OM_TOKEN="&lt;bot-jwt-token&gt;"
+export OM_TOKEN="<bot-jwt-token>"
 ```
 
 ## Usage
@@ -80,10 +80,10 @@ models:
         - name: orders_no_negative_amounts
           sql: |
             SELECT order_id, amount FROM analytics.orders
-            WHERE amount &lt; 0
+            WHERE amount < 0
         - name: orders_daily_volume_floor
           strategy: COUNT
-          operator: "&gt;="
+          operator: ">="
           threshold: 100
           sql: |
             SELECT COUNT(*) FROM analytics.orders
@@ -98,7 +98,7 @@ the SQL against MySQL on that cron with history/alerts/incidents in the UI.
 Trigger ad-hoc runs:
 
 ```bash
-curl -X POST "$OM_HOST/api/v1/services/ingestionPipelines/trigger/&lt;pipelineId&gt;" \
+curl -X POST "$OM_HOST/api/v1/services/ingestionPipelines/trigger/<pipelineId>" \
   -H "Authorization: Bearer $OM_TOKEN"
 ```
 
@@ -106,12 +106,12 @@ curl -X POST "$OM_HOST/api/v1/services/ingestionPipelines/trigger/&lt;pipelineId
 run the SQL yourself and push the outcome:
 
 ```bash
-curl -X PUT "$OM_HOST/api/v1/dataQuality/testCases/&lt;testCaseFQN&gt;/testCaseResult" \
+curl -X PUT "$OM_HOST/api/v1/dataQuality/testCases/<testCaseFQN>/testCaseResult" \
   -H "Authorization: Bearer $OM_TOKEN" -H "Content-Type: application/json" \
   -d '{
         "timestamp": '"$(date +%s000)"',
         "testCaseStatus": "Failed",
-        "result": "Found 42 rows violating amount &lt; 0",
+        "result": "Found 42 rows violating amount < 0",
         "testResultValue": [{"name": "failedRows", "value": "42"}]
       }'
 ```
@@ -136,13 +136,13 @@ curl -X PUT "$OM_HOST/api/v1/dataQuality/testCases/&lt;testCaseFQN&gt;/testCaseR
 
 ## API quick reference
 
-| Action                  | Endpoint                                                               |
-| ----------------------- | ---------------------------------------------------------------------- |
-| Custom TestDefinition   | `POST /api/v1/dataQuality/testDefinitions`                             |
-| Executable suite        | `POST /api/v1/dataQuality/testSuites/executable`                       |
-| Create/upsert test case | `PUT /api/v1/dataQuality/testCases`                                    |
-| Push result             | `PUT /api/v1/dataQuality/testCases/{FQN}/testCaseResult`               |
-| Schedule execution      | `POST /api/v1/services/ingestionPipelines` (`pipelineType: TestSuite`) |
+| Action | Endpoint |
+|---|---|
+| Custom TestDefinition | `POST /api/v1/dataQuality/testDefinitions` |
+| Executable suite | `POST /api/v1/dataQuality/testSuites/executable` |
+| Create/upsert test case | `PUT /api/v1/dataQuality/testCases` |
+| Push result | `PUT /api/v1/dataQuality/testCases/{FQN}/testCaseResult` |
+| Schedule execution | `POST /api/v1/services/ingestionPipelines` (`pipelineType: TestSuite`) |
 
-`entityLink` format: `&lt;#E::table::&lt;fqn&gt;&gt;` (the `&lt;&gt;` wrapper is mandatory);
-column-level tests append `::columns::&lt;columnName&gt;`.
+`entityLink` format: `<#E::table::<fqn>>` (the `<>` wrapper is mandatory);
+column-level tests append `::columns::<columnName>`.
