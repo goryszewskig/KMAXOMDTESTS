@@ -1,0 +1,27 @@
+service: mysql_prod # OpenMetadata database service name
+tables:
+  - database: analytics # MySQL database (= OM schema for MySQL)
+    table: orders
+    schedule: "0 6 * * *" # optional: daily 06:00 execution in OM
+    tests:
+      - name: orders_no_negative_amounts
+        description: "No order may have amount < 0"
+        sql: |
+          SELECT order_id, amount
+          FROM analytics.orders
+          WHERE amount < 0
+      - name: orders_no_orphan_customer
+        sql: |
+          SELECT o.order_id
+          FROM analytics.orders o
+          LEFT JOIN analytics.customers c ON c.customer_id = o.customer_id
+          WHERE c.customer_id IS NULL
+        operator: "<="
+        threshold: 10 # tolerate up to 10 orphans
+      - name: orders_daily_volume_floor
+        strategy: COUNT
+        operator: ">="
+        threshold: 100
+        sql: |
+          SELECT COUNT(*) FROM analytics.orders
+          WHERE DATE(created_at) = CURDATE() - INTERVAL 1 DAY
